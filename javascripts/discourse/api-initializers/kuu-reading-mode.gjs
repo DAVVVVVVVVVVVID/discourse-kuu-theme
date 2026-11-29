@@ -1,5 +1,6 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
+import { registerDestructor } from "@ember/destroyable";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
@@ -10,15 +11,22 @@ import { apiInitializer } from "discourse/lib/api";
 import { updateColorSchemeCookie } from "discourse/lib/color-scheme-picker";
 import cookie, { removeCookie } from "discourse/lib/cookie";
 import { currentThemeId } from "discourse/lib/theme-selector";
+import TrackedMediaQuery from "discourse/lib/tracked-media-query";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
 const BACKUP_COOKIE = "kuu_reading_original_light";
-const MODES = ["day", "eye", "night"];
-const ICONS = { day: "sun", eye: "leaf", night: "moon" };
+const MODES = ["day", "eye", "night", "auto"];
+const ICONS = {
+  day: "sun",
+  eye: "leaf",
+  night: "moon",
+  auto: "circle-half-stroke",
+};
 
 class ReadingMode extends Component {
   @service interfaceColor;
+  @service session;
 
   @tracked lightPaletteId = Number(
     document.querySelector("link.light-scheme")?.dataset.schemeId || -1
@@ -26,8 +34,21 @@ class ReadingMode extends Component {
   @tracked busy = false;
   @tracked error = false;
 
+  systemDarkQuery = new TrackedMediaQuery("(prefers-color-scheme: dark)");
+
+  constructor() {
+    super(...arguments);
+    registerDestructor(this, () => this.systemDarkQuery.teardown());
+  }
+
+  // 实际显示颜色与用户选择分开，系统变化时同步更新样式和按钮说明。
   get mode() {
-    if (this.interfaceColor.darkModeActive) {
+    if (
+      this.session.defaultColorSchemeIsDark ||
+      (this.session.darkModeAvailable &&
+        !this.interfaceColor.lightModeForced &&
+        (this.interfaceColor.darkModeForced || this.systemDarkQuery.matches))
+    ) {
       return "night";
     }
     return this.lightPaletteId === settings.eye_comfort_palette_id
@@ -35,12 +56,28 @@ class ReadingMode extends Component {
       : "day";
   }
 
+  get selectedMode() {
+    if (!this.interfaceColor.selectorAvailable) {
+      return this.mode;
+    }
+    if (this.interfaceColor.darkModeForced) {
+      return "night";
+    }
+    if (this.interfaceColor.lightModeForced) {
+      return this.lightPaletteId === settings.eye_comfort_palette_id
+        ? "eye"
+        : "day";
+    }
+    return "auto";
+  }
+
   get modeIcon() {
-    return ICONS[this.mode];
+    return ICONS[this.selectedMode];
   }
 
   get currentLabel() {
-    return i18n(themePrefix("reading_mode.current"), {
+    const key = this.selectedMode === "auto" ? "current_auto" : "current";
+    return i18n(themePrefix(`reading_mode.${key}`), {
       mode: i18n(themePrefix(`reading_mode.${this.mode}`)),
     });
   }
@@ -54,7 +91,7 @@ class ReadingMode extends Component {
         mode,
         icon: ICONS[mode],
         label: i18n(themePrefix(`reading_mode.${mode}`)),
-        selected: this.mode === mode,
+        selected: this.selectedMode === mode,
         disabled: this.busy || unavailable,
         unavailable,
       };
@@ -153,7 +190,7 @@ class ReadingMode extends Component {
           });
           updateColorSchemeCookie(settings.eye_comfort_palette_id);
         } else if (
-          mode === "day" &&
+          (mode === "day" || mode === "auto") &&
           this.lightPaletteId === settings.eye_comfort_palette_id
         ) {
           let backup;
@@ -167,7 +204,11 @@ class ReadingMode extends Component {
           updateColorSchemeCookie(backup?.cookie || null);
           removeCookie(BACKUP_COOKIE, { path: "/" });
         }
-        this.interfaceColor.forceLightMode();
+        if (mode === "auto") {
+          this.interfaceColor.useAutoMode();
+        } else {
+          this.interfaceColor.forceLightMode();
+        }
       }
       await menu.close();
     } catch {
@@ -178,7 +219,11 @@ class ReadingMode extends Component {
   }
 
   <template>
-    <li class="header-dropdown-toggle kuu-reading-mode" data-mode={{this.mode}}>
+    <li
+      class="header-dropdown-toggle kuu-reading-mode"
+      data-mode={{this.mode}}
+      data-selection={{this.selectedMode}}
+    >
       <DMenu
         @animated={{false}}
         @ariaLabel={{this.currentLabel}}
