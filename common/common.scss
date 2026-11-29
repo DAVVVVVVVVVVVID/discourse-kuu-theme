@@ -1146,7 +1146,7 @@ html.desktop-view .topic-list .main-link .tli-middle-section {
 }
 
 // 阅读模式：统一页首入口和 FKB Pro 护眼配色，沿用原生调色板（2026-11-23）。
-// 顶部统一由阅读模式入口负责；侧栏原生入口仍可使用“跟随系统”。
+// 顶部统一由阅读模式入口提供日间、护眼、夜间和跟随系统（2026-11-29）。
 :root:has(.kuu-reading-mode) .d-header-icons > .header-color-scheme-toggle {
   display: none;
 }
