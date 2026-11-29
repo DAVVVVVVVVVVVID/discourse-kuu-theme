@@ -38,4 +38,4 @@
 
 ## 阅读模式
 
-页首支持日间／浅绿色护眼／夜间切换；通过 `reading_mode_enabled` 启用（默认关闭），`eye_comfort_palette_id` 指向管理员配置的护眼配色。安装配色、启用和回退步骤见 [阅读模式说明](docs/reading-mode.md)。
+页首支持日间／浅绿色护眼／夜间／跟随系统切换；通过 `reading_mode_enabled` 启用（默认关闭），`eye_comfort_palette_id` 指向管理员配置的护眼配色。安装配色、启用和回退步骤见 [阅读模式说明](docs/reading-mode.md)。

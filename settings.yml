@@ -96,7 +96,7 @@ share_image_buddy_hint_other:
 
 reading_mode_enabled:
   default: false
-  description: "启用页首日间／护眼／夜间切换按钮；请先配置护眼配色 ID 和父主题的夜间配色，再启用"
+  description: "启用页首日间／护眼／夜间／跟随系统切换按钮；请先配置护眼配色 ID 和父主题的夜间配色，再启用"
 eye_comfort_palette_id:
   type: integer
   default: 0
