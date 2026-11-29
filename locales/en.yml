@@ -1,2 +1,12 @@
 en:
   chat_share_location: "Location"
+  reading_mode:
+    title: "Reading mode"
+    current: "Reading mode: %{mode}"
+    current_auto: "Reading mode: follow system (%{mode})"
+    day: "Day mode"
+    eye: "Eye comfort"
+    night: "Night mode"
+    auto: "Follow system"
+    unavailable: "Unavailable"
+    error: "Couldn't switch modes. Your current colors are unchanged. Please try again."
