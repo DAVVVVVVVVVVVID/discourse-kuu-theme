@@ -1,5 +1,7 @@
 # 独立小游戏入口
 
+当前方案保持草稿，正式域名、托管位置和论坛集成方式待与 David 确认后再推进。入口写在现有主题组件的 `javascripts/discourse/api-initializers/games-entry.js`，没有新增插件。
+
 这个改动只负责论坛入口。游戏源码见 [京都一景 Draft PR #1](https://github.com/HanSuiki/kyotooo-games/pull/1)，不将游戏脚本或照片加载进论坛页面。
 
 ## 配置
