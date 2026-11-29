@@ -61,6 +61,17 @@ RSpec.describe "KUU reading mode" do
     end
   end
 
+  def emulate_system_color(mode)
+    page.driver.with_playwright_page { |browser| browser.emulate_media(colorScheme: mode) }
+  end
+
+  def expect_selection(mode)
+    find(".kuu-reading-mode__trigger").click
+    expect(page).to have_css(".kuu-reading-mode__option[data-mode='#{mode}'][aria-checked='true']")
+    page.send_keys(:escape)
+    expect(page).to have_no_css(".kuu-reading-mode__menu")
+  end
+
   def capture_mode(mode)
     return unless ENV["KUU_SCREENSHOTS_DIR"]
     directory = ENV.fetch("KUU_SCREENSHOTS_DIR")
@@ -75,6 +86,59 @@ RSpec.describe "KUU reading mode" do
   end
 
   shared_examples "reading mode switching" do
+    it "tracks system color changes before any manual selection" do
+      emulate_system_color("dark")
+      visit("/latest")
+      expect(stored_cookie("forced_color_mode")).to be_nil
+      expect_mode("night")
+      expect(secondary_color).to eq("#1c222b")
+
+      emulate_system_color("light")
+      expect_mode("day")
+      expect(secondary_color).not_to eq("#1c222b")
+      expect_selection("auto")
+      expect(page).to have_css(".kuu-reading-mode__trigger .d-icon-circle-half-stroke")
+
+      emulate_system_color("dark")
+      expect_mode("night")
+      expect(secondary_color).to eq("#1c222b")
+      expect(page).to have_css(".kuu-reading-mode__trigger[title*='跟随系统']")
+      capture_mode("auto-dark")
+      visit("/latest")
+      expect_mode("night")
+      expect_selection("auto")
+    end
+
+    it "restores follow system from every explicit mode with the header configuration" do
+      emulate_system_color("light")
+      visit("/latest")
+      original_color = secondary_color
+      emulate_system_color("dark")
+
+      %w[day eye night].each do |mode|
+        choose(mode)
+        expect_mode(mode)
+        emulate_system_color("light")
+        expect_mode(mode)
+        emulate_system_color("dark")
+        expect_mode(mode)
+        choose("auto")
+        expect_mode("night")
+        expect_selection("auto")
+        expect(stored_cookie("forced_color_mode")).to eq("auto")
+        expect(stored_cookie("kuu_reading_original_light")).to be_nil
+        expect(stored_cookie("color_scheme_id")).to be_nil
+
+        emulate_system_color("light")
+        expect_mode("day")
+        expect(secondary_color).to eq(original_color)
+        visit("/latest")
+        expect_mode("day")
+        expect_selection("auto")
+        emulate_system_color("dark")
+      end
+    end
+
     it "switches instantly, remembers refreshes and restores the original day palette" do
       visit("/latest")
       original_color = secondary_color
@@ -167,6 +231,31 @@ RSpec.describe "KUU reading mode" do
     expect(secondary_color).to eq(original_color)
     expect(user.user_option.reload.color_scheme_id).to eq(original.id)
     expect(stored_cookie("color_scheme_id")).to be_nil
+
+    choose("eye")
+    choose("auto")
+    expect_selection("auto")
+    expect(secondary_color).to eq(original_color)
+    visit("/latest")
+    expect(secondary_color).to eq(original_color)
+    expect(user.user_option.reload.color_scheme_id).to eq(original.id)
+    expect(stored_cookie("color_scheme_id")).to be_nil
+  end
+
+  it "honors the account color mode until the browser explicitly follows the system" do
+    user = Fabricate(:user)
+    user.user_option.update!(interface_color_mode: UserOption::DARK_MODE)
+    sign_in(user)
+    emulate_system_color("light")
+    visit("/latest")
+    expect_mode("night")
+    expect_selection("night")
+    choose("auto")
+    expect_mode("day")
+    visit("/latest")
+    expect_mode("day")
+    expect_selection("auto")
+    expect(user.user_option.reload.interface_color_mode).to eq(UserOption::DARK_MODE)
   end
 
   it "keeps eye comfort and its backup if restoring the day stylesheet fails" do
@@ -238,5 +327,22 @@ RSpec.describe "KUU reading mode" do
     visit("/latest")
     expect(page).to have_no_css(".kuu-reading-mode")
     expect(page).to have_css(".header-color-scheme-toggle")
+  end
+
+  it "stays synchronized with the native sidebar selector" do
+    SiteSetting.interface_color_selector = "sidebar_footer"
+    emulate_system_color("dark")
+    visit("/latest")
+    choose("day")
+    find(".sidebar-footer-actions .interface-color-selector").click
+    find(".interface-color-selector__auto-option").click
+    expect_mode("night")
+    expect_selection("auto")
+    emulate_system_color("light")
+    expect_mode("day")
+    find(".sidebar-footer-actions .interface-color-selector").click
+    find(".interface-color-selector__dark-option").click
+    expect_mode("night")
+    expect_selection("night")
   end
 end
